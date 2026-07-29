@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  googleId  String   @unique
+  email     String   @unique
+  name      String
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  senders   Sender[]
+  campaigns Campaign[]
+
+  @@map("users")
+}
+
+model Sender {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email       String
+  name        String
+  smtpHost    String
+  smtpPort    Int      @default(587)
+  smtpUser    String
+  smtpPass    String
+  hourlyLimit Int      @default(10)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  campaigns   Campaign[]
+
+  @@map("senders")
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+model Campaign {
+  id                 String         @id @default(uuid())
+  userId             String
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  senderId           String
+  sender             Sender         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  title              String
+  subject            String
+  body               String         @db.Text
+  status             CampaignStatus @default(SCHEDULED)
+  startTime          DateTime
+  delayBetweenEmails Int            @default(2) // Delay in seconds
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  scheduledEmails    ScheduledEmail[]
+
+  @@map("campaigns")
+}
+
+enum EmailStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  RESCHEDULED
+}
+
+model ScheduledEmail {
+  id             String      @id @default(uuid())
+  campaignId     String
+  campaign       Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  recipientEmail String
+  recipientName  String?
+  customFields   Json?
+  status         EmailStatus @default(PENDING)
+  scheduledFor   DateTime
+  idempotencyKey String      @unique
+  bullJobId      String?
+  sentAt         DateTime?
+  failedAt       DateTime?
+  errorMessage   String?
+  retryCount     Int         @default(0)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  sendEvents     SendEvent[]
+
+  @@index([recipientEmail, status])
+  @@index([scheduledFor, status])
+  @@index([bullJobId])
+  @@index([campaignId, status])
+  @@map("scheduled_emails")
+}
+
+model SendEvent {
+  id               String         @id @default(uuid())
+  scheduledEmailId String
+  scheduledEmail   ScheduledEmail @relation(fields: [scheduledEmailId], references: [id], onDelete: Cascade)
+  status           String
+  response         Json?
+  error            String?
+  timestamp        DateTime       @default(now())
+
+  @@map("send_events")
+}
