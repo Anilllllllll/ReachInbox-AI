@@ -184,9 +184,7 @@ npm install
 npm run dev
 ```
 
-Visit the dashboard at `http://localhost:5173`.
 
----
 
 ## 🔬 Demo & Verification Steps
 
